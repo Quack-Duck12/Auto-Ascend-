@@ -3,9 +3,9 @@
  *
  * A lightweight Cookie Clicker mod that automatically buys buildings/upgrades,
  * tracks Heavenly Chip gain, ascends + reincarnates once a target HC goal
- * is reached, and levels/auras the dragon. Structured to mirror AutoCookie.js
- * (AC) so the two are easy to read side by side. Vanilla Mod API only - no
- * CCSE dependency.
+ * is reached, levels/auras the dragon, and configures the Pantheon. Structured
+ * to mirror AutoCookie.js (AC) so the two are easy to read side by side.
+ * Vanilla Mod API only - no CCSE dependency.
  ******************************************************************************/
 var AA = {
 	'Cache': {},	// Temporary Storage
@@ -15,6 +15,7 @@ var AA = {
 	'Buyer': {},	// Auto-buy logic
 	'Ascension': {},	// Auto-ascend / reincarnate logic
 	'Dragon': {},	// Auto-level / auto-aura logic
+	'Pantheon': {},	// Auto Pantheon logic
 	'Version': {	// Version Information
 		'CC': '2.052',
 		'AA': '0.2',
@@ -113,6 +114,7 @@ AA.logicTick = function() {
 	if (AA.Settings.autoBuy) AA.Buyer.update();
 	if (AA.Settings.autoAscend) AA.Ascension.update();
 	if (AA.Settings.autoDragon) AA.Dragon.update();
+	if (AA.Settings.autoPantheon) AA.Pantheon.update();
 }
 
 /*******************************************************************************
@@ -334,6 +336,111 @@ AA.Dragon.setAuras = function() {
 }
 
 /*******************************************************************************
+ * Pantheon Module
+ *
+ * Configures the Temple's Pantheon minigame via its supported API
+ * (minigame.slotGod()) rather than writing to minigame.slot directly.
+ * slotGod() updates each god's own .slot property, consumes a worship swap,
+ * and refreshes the Pantheon UI - a raw array assignment does none of that
+ * and leaves the game state inconsistent. Only runs once the minigame has
+ * loaded and a full set of 3 swaps is available (typically true right after
+ * reincarnating), and only spends swaps when the current slots don't already
+ * match the desired configuration.
+ ******************************************************************************/
+/**
+ * Slots the configured gods into the Pantheon if the minigame is loaded,
+ * swaps are available, and the desired configuration isn't already active.
+ */
+AA.Pantheon.update = function() {
+	var minigame = Game.Objects['Temple'] && Game.Objects['Temple'].minigame;
+	if (!minigame) return;	// Temple/Pantheon minigame not loaded yet.
+
+	if (minigame.swaps < 3) return;	// Not enough swaps to safely reconfigure.
+
+	if (AA.Pantheon.isConfigured(minigame)) return;
+
+	AA.Pantheon.slotGods(minigame);
+}
+
+/**
+ * Checks whether the Pantheon's current slots (minigame.slot, an array of
+ * numeric IDs indexing into minigame.godsById) already match the configured
+ * god names, to avoid spending swaps redundantly.
+ * @param {Object} minigame - Game.Objects['Temple'].minigame.
+ * @returns {boolean}
+ */
+AA.Pantheon.isConfigured = function(minigame) {
+	var desired = [AA.Settings.pantheonSlot1, AA.Settings.pantheonSlot2, AA.Settings.pantheonSlot3];
+
+	for (var i = 0; i < 3; i++) {
+		if (!desired[i]) continue;	// No god configured for this slot; don't require a match.
+
+		var wantedId = AA.Pantheon.idByName(minigame, desired[i]);
+		if (wantedId === -1) continue;	// Unresolvable name; isConfigured can't judge this slot either way.
+		if (minigame.slot[i] !== wantedId) return false;
+	}
+	return true;
+}
+
+/**
+ * Looks up each configured god by name and slots it into its corresponding
+ * Pantheon position via the game's own slotGod() API, which handles
+ * swap-consumption and UI refresh itself.
+ * @param {Object} minigame - Game.Objects['Temple'].minigame.
+ */
+AA.Pantheon.slotGods = function(minigame) {
+	var desired = [AA.Settings.pantheonSlot1, AA.Settings.pantheonSlot2, AA.Settings.pantheonSlot3];
+
+	for (var i = 0; i < 3; i++) {
+		var name = desired[i];
+		if (!name) continue;	// No god configured for this slot; leave as-is.
+
+		var god = AA.Pantheon.godByName(minigame, name);
+		if (god) {
+			minigame.slotGod(god, i);
+		} else {
+			AA.errorNotify('Pantheon god "' + name + '" was not found. Check the spelling in Auto Ascend\'s settings.');
+		}
+	}
+
+	// slotGod() updates minigame.slot/swaps but doesn't repaint the Pantheon
+	// panel itself (that normally happens inside the click handler we're
+	// bypassing) - force a redraw so the UI reflects the new slots immediately.
+	if (minigame.draw) minigame.draw();
+}
+
+/**
+ * Looks up a god object from minigame.godsById by name. Display names are
+ * full titles (e.g. "Mokalsium, Mother Spirit"), so this matches on the
+ * short name (e.g. "Mokalsium") appearing at the start of the title,
+ * case-insensitively, rather than requiring an exact match against the
+ * full title.
+ * @param {Object} minigame - Game.Objects['Temple'].minigame.
+ * @param {string} name - The god's short name (e.g. "Mokalsium") or full title.
+ * @returns {Object|null}
+ */
+AA.Pantheon.godByName = function(minigame, name) {
+	if (!name) return null;
+	var lname = name.toLowerCase();
+	for (var i = 0; i < minigame.godsById.length; i++) {
+		if (minigame.godsById[i].name.toLowerCase().indexOf(lname) === 0) return minigame.godsById[i];
+	}
+	return null;
+}
+
+/**
+ * Resolves a god name to its numeric ID (its index within minigame.godsById,
+ * which is what minigame.slot stores) via AA.Pantheon.godByName().
+ * @param {Object} minigame - Game.Objects['Temple'].minigame.
+ * @param {string} name - The god's short name or full title.
+ * @returns {number} The god's ID, or -1 if not found.
+ */
+AA.Pantheon.idByName = function(minigame, name) {
+	var god = AA.Pantheon.godByName(minigame, name);
+	return god ? minigame.godsById.indexOf(god) : -1;
+}
+
+/*******************************************************************************
  * Display
  ******************************************************************************/
 /**
@@ -379,6 +486,11 @@ AA.Display.addOptionsMenu = function() {
 		listing.appendChild(AA.Display.addSwitch(AA.Settings, 'dragonFreeAuras', 'Assign auras directly (skip the Heavenly Chip switching cost).', ['Costed Switch', 'Free Switch'], false));
 		listing.appendChild(AA.Display.addTextInput(AA.Settings, 'dragonAura1', 'Primary aura name (e.g. Breath of Milk).'));
 		listing.appendChild(AA.Display.addTextInput(AA.Settings, 'dragonAura2', 'Secondary aura name (e.g. Dragon\'s Fortune).'));
+
+		listing.appendChild(AA.Display.addSwitch(AA.Settings, 'autoPantheon', 'Automatically configure the Pantheon.', ['Auto Pantheon Off', 'Auto Pantheon On'], true));
+		listing.appendChild(AA.Display.addTextInput(AA.Settings, 'pantheonSlot1', 'Pantheon slot 1 god name (e.g. Mokalsium).'));
+		listing.appendChild(AA.Display.addTextInput(AA.Settings, 'pantheonSlot2', 'Pantheon slot 2 god name (e.g. Holobore).'));
+		listing.appendChild(AA.Display.addTextInput(AA.Settings, 'pantheonSlot3', 'Pantheon slot 3 god name (e.g. Jeremy).'));
 
 		frag.appendChild(listing);
 	}
@@ -507,10 +619,10 @@ AA.Display.addSlider = function(obj, key, desc, units, min, max, step, restartLo
 
 /**
  * Returns a fragment containing a free-text input bound to AA.Settings[key].
- * Used for settings a slider/switch can't express, like aura names. Commits
- * the value on blur/Enter rather than on every keystroke, both to avoid
- * spamming re-renders and because a partially-typed name shouldn't be looked
- * up mid-type.
+ * Used for settings a slider/switch can't express, like aura or god names.
+ * Commits the value on blur/Enter rather than on every keystroke, both to
+ * avoid spamming re-renders and because a partially-typed name shouldn't be
+ * looked up mid-type.
  * @param {Object} obj - The object holding the setting (AA.Settings).
  * @param {string} key - The property name being edited.
  * @param {string} desc - Description shown below the input.
@@ -527,7 +639,7 @@ AA.Display.addTextInput = function(obj, key, desc) {
 	input.style.margin = '4px 0';
 	var commit = function() {
 		obj[key] = l('AA ' + key + ' Input').value;
-		AA.Cache.aurasSet = false;	// A changed aura name should be re-applied.
+		AA.Cache.aurasSet = false;	// A changed aura/god name should be re-applied.
 		PlaySound('snd/tick.mp3');
 	}
 	input.onblur = commit;
@@ -564,6 +676,10 @@ AA.Settings = {
 						// that works unattended.
 	'dragonAura1': 'Breath of Milk',	// Primary aura name to assign by.
 	'dragonAura2': '',	// Secondary aura name to assign by.
+	'autoPantheon': 0,	// Whether to auto-configure the Pantheon.
+	'pantheonSlot1': 'Mokalsium',		// God name for Pantheon slot 1.
+	'pantheonSlot2': 'Holobore',		// God name for Pantheon slot 2.
+	'pantheonSlot3': 'Jeremy',			// God name for Pantheon slot 3.
 	'S': 1,				// Whether Auto Ascend's settings are collapsed (0 = collapsed).
 }
 
