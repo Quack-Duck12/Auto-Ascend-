@@ -123,9 +123,14 @@ AA.logicTick = function() {
  * Upgrades are bought in the order they appear in Game.UpgradesInStore,
  * skipping toggle-pool upgrades (Elder Pledge, seasonal switches, etc.) since
  * those change game mechanics rather than just adding power and shouldn't be
- * bought blindly. Buildings are bought costliest-affordable-first. Both run
- * as bulk passes - repeating until nothing more is affordable - so a single
- * tick spends everything it can, instead of one purchase per tick.
+ * bought blindly. Within the non-toggle set, "priority" upgrades - flat cookie
+ * production multipliers (pool 'cookie': Plain cookies, Sugar cookies, and
+ * the rest of the flavored-cookie line) and kitten upgrades (flagged via
+ * .kitten, which boost CpS based on Milk) - are bought before anything else,
+ * since they're cheap, permanent, global multipliers rather than tied to one
+ * building. Buildings are bought costliest-affordable-first. Both run as bulk
+ * passes - repeating until nothing more is affordable - so a single tick
+ * spends everything it can, instead of one purchase per tick.
  ******************************************************************************/
 /**
  * Runs the upgrade buyer, then the building buyer.
@@ -136,8 +141,24 @@ AA.Buyer.update = function() {
 }
 
 /**
- * Buys every currently affordable, non-toggle upgrade, in store order,
- * repeating passes until one buys nothing more (bulk buy within the tick).
+ * Returns true for upgrades that should be bought ahead of everything else
+ * in the store: flat cookie-production-multiplier upgrades (pool 'cookie',
+ * e.g. the flavored-cookie line) and kitten upgrades (flagged via .kitten).
+ * Both are permanent global CpS multipliers rather than tied to a single
+ * building, so grabbing them first tends to compound the most value.
+ * @param {Object} upgrade - An entry from Game.UpgradesInStore.
+ * @returns {boolean}
+ */
+AA.Buyer.isPriorityUpgrade = function(upgrade) {
+	return upgrade.pool === 'cookie' || !!upgrade.kitten;
+}
+
+/**
+ * Buys every currently affordable, non-toggle upgrade, repeating passes
+ * until one buys nothing more (bulk buy within the tick). Each pass first
+ * looks for an affordable priority upgrade (cookie/kitten, see
+ * AA.Buyer.isPriorityUpgrade) in store order; only if none are affordable
+ * does it fall back to the next affordable non-toggle upgrade of any kind.
  * The scan restarts after each purchase since buying mutates UpgradesInStore.
  */
 AA.Buyer.buyUpgrades = function() {
@@ -146,15 +167,33 @@ AA.Buyer.buyUpgrades = function() {
 
 	while (bought && safety < 1000) {
 		bought = false;
+
+		// Pass 1: priority upgrades (cookie production / kitten) only.
 		for (var i = 0; i < Game.UpgradesInStore.length; i++) {
 			var upgrade = Game.UpgradesInStore[i];
-			if (upgrade.pool === 'toggle') continue;	// Skip toggle-type upgrades.
+			if (upgrade.pool === 'toggle') continue;
+			if (!AA.Buyer.isPriorityUpgrade(upgrade)) continue;
 			if (upgrade.canBuy()) {
 				upgrade.buy();
 				bought = true;
 				break;	// UpgradesInStore just mutated, restart the scan.
 			}
 		}
+
+		// Pass 2: no priority upgrade was affordable - fall back to any
+		// affordable non-toggle upgrade, in store order.
+		if (!bought) {
+			for (var j = 0; j < Game.UpgradesInStore.length; j++) {
+				var fallbackUpgrade = Game.UpgradesInStore[j];
+				if (fallbackUpgrade.pool === 'toggle') continue;
+				if (fallbackUpgrade.canBuy()) {
+					fallbackUpgrade.buy();
+					bought = true;
+					break;
+				}
+			}
+		}
+
 		safety++;
 	}
 }
