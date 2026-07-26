@@ -155,12 +155,21 @@ AA.Buyer.isPriorityUpgrade = function(upgrade) {
 }
 
 /**
- * Buys every currently affordable, non-toggle upgrade, repeating passes
- * until one buys nothing more (bulk buy within the tick). Alternates
- * between two modes on every single purchase (not once per tick), so that
- * on a tight-cookie tick the two strategies actually interleave instead of
- * one mode monopolizing that tick's whole cookie balance and starving the
- * other:
+ * Buys upgrades. If the player owns the heavenly upgrade "Inspired
+ * checklist", this defers entirely to the game's own Game.storeBuyAll(),
+ * which instantly purchases every affordable, non-toggle, non-tech,
+ * non-vaulted upgrade in store order (cheapest first) - exactly what a
+ * manual loop here would do, but native, and it respects the player's
+ * Vault (upgrades shift-clicked into the vault in the store are skipped),
+ * which is a cleaner way to hold a specific upgrade back than trying to
+ * approximate that with a priority list.
+ *
+ * Before "Inspired checklist" is unlocked (it costs 900,000 heavenly
+ * chips), Game.storeBuyAll() is a no-op, so we fall back to the manual
+ * bulk-buy below: repeating passes until nothing more is affordable,
+ * alternating between two modes on every single purchase (not once per
+ * tick) so a tight-cookie tick still interleaves priority and normal picks
+ * instead of one mode monopolizing that tick's whole cookie balance:
  *   - "priority" mode: look for an affordable priority upgrade (cookie/
  *     kitten, see AA.Buyer.isPriorityUpgrade) in store order first; only if
  *     none are affordable does it fall back to the next affordable
@@ -168,14 +177,19 @@ AA.Buyer.isPriorityUpgrade = function(upgrade) {
  *   - "normal" mode: just buy the next affordable non-toggle upgrade in
  *     store order, priority or not, exactly as if AA.Buyer.isPriorityUpgrade
  *     didn't exist.
- * AA.Cache.buyUpgradesPriorityTurn flips after each individual purchase, so
- * a single bulk-buy pass alternates priority/normal picks purchase-by-
- * purchase rather than tick-by-tick. This keeps a priority upgrade from
- * being stuck waiting a full tick behind a cheaper non-priority one (or vice
- * versa) when funds are too tight to buy both in the same pass.
  * The scan restarts after each purchase since buying mutates UpgradesInStore.
  */
 AA.Buyer.buyUpgrades = function() {
+	if (Game.Has('Inspired checklist')) {
+		// Native bulk-buy: instantly purchases everything affordable and
+		// unvaulted, in store order, in a single call. Nothing left for us
+		// to do here - and it already respects the player's Vault, so a
+		// priority upgrade the player wants held back can just be vaulted
+		// (Shift-click it in the store) instead of us guessing at priority.
+		Game.storeBuyAll();
+		return;
+	}
+
 	var bought = true;
 	var safety = 0;	// Guards against an unexpected infinite loop.
 
@@ -549,7 +563,7 @@ AA.Display.addOptionsMenu = function() {
 		listing.appendChild(AA.Display.addSwitch(AA.Settings, 'autoBuy', 'Automatically buy buildings and upgrades.', ['Auto Buy Off', 'Auto Buy On'], true));
 		listing.appendChild(AA.Display.addSwitch(AA.Settings, 'autoAscend', 'Automatically ascend and reincarnate once the Heavenly Chip goal below is reached.', ['Auto Ascend Off', 'Auto Ascend On'], true));
 		listing.appendChild(AA.Display.addSlider(AA.Settings, 'hcGoal', 'Target Heavenly Chips to gain before ascending.', 'HC', 0, 1000, 1));
-		listing.appendChild(AA.Display.addSlider(AA.Settings, 'Interval', 'How often Auto Ascend checks buildings/upgrades/goal.', 'ms', 250, 10000, 250, true));
+		listing.appendChild(AA.Display.addSlider(AA.Settings, 'Interval', 'How often Auto Ascend checks buildings/upgrades/goal.', 'ms', 50, 10000, 50, true));
 
 		listing.appendChild(AA.Display.addSwitch(AA.Settings, 'autoDragon', 'Automatically level the dragon and assign auras.', ['Auto Dragon Off', 'Auto Dragon On'], true));
 		listing.appendChild(AA.Display.addSlider(AA.Settings, 'dragonTargetLevel', 'Target dragon level to reach before assigning auras.', 'lvl', 0, (Game.dragonLevels ? Game.dragonLevels.length - 1 : 25), 1));
