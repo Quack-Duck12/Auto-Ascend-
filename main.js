@@ -2,9 +2,10 @@
  * AutoAscend.js
  *
  * A lightweight Cookie Clicker mod that automatically buys buildings/upgrades,
- * tracks Heavenly Chip gain, and ascends + reincarnates once a target HC goal
- * is reached. Structured to mirror AutoCookie.js (AC) so the two are easy to
- * read side by side. Vanilla Mod API only - no CCSE dependency.
+ * tracks Heavenly Chip gain, ascends + reincarnates once a target HC goal
+ * is reached, and levels/auras the dragon. Structured to mirror AutoCookie.js
+ * (AC) so the two are easy to read side by side. Vanilla Mod API only - no
+ * CCSE dependency.
  ******************************************************************************/
 var AA = {
 	'Cache': {},	// Temporary Storage
@@ -13,9 +14,10 @@ var AA = {
 	'Settings': {},	// Settings
 	'Buyer': {},	// Auto-buy logic
 	'Ascension': {},	// Auto-ascend / reincarnate logic
+	'Dragon': {},	// Auto-level / auto-aura logic
 	'Version': {	// Version Information
 		'CC': '2.052',
-		'AA': '0.1',
+		'AA': '0.2',
 	}
 }
 
@@ -110,6 +112,7 @@ AA.logicTick = function() {
 
 	if (AA.Settings.autoBuy) AA.Buyer.update();
 	if (AA.Settings.autoAscend) AA.Ascension.update();
+	if (AA.Settings.autoDragon) AA.Dragon.update();
 }
 
 /*******************************************************************************
@@ -239,12 +242,95 @@ AA.Ascension.waitForAscendScreen = function(attempts) {
 }
 
 /**
- * Confirms reincarnation and clears the in-progress flag.
+ * Confirms reincarnation and clears the in-progress flag. Also clears the
+ * "auras already set" cache, since a fresh ascension can change what dragon
+ * levels/auras are available or desired.
  */
 AA.Ascension.reincarnate = function() {
 	Game.Reincarnate(1);
 	console.log(Game.resets);
 	AA.Cache.ascending = false;
+	AA.Cache.aurasSet = false;
+}
+
+/*******************************************************************************
+ * Dragon Module
+ *
+ * Levels the dragon up to a target level via the game's own gate
+ * (Game.UpgradeDragon(), which checks/consumes the sacrifice itself, so
+ * there's nothing to "afford-check" here beyond calling it and seeing if it
+ * returns true), then assigns a primary/secondary aura once by name lookup
+ * (auras can be added/reordered by game updates, so we resolve by name
+ * instead of hardcoding an ID). Runs at most one dragon action per tick,
+ * same cadence as the rest of the mod - there's no bulk-buy equivalent here
+ * since leveling the dragon is comparatively rare/slow.
+ ******************************************************************************/
+/**
+ * Advances the dragon one level per tick (if below the target level and
+ * affordable), otherwise assigns the configured auras once per ascension.
+ */
+AA.Dragon.update = function() {
+	if (!Game.dragonLevel && Game.dragonLevel !== 0) return;	// Dragon not unlocked yet.
+
+	if (Game.dragonLevel < AA.Settings.dragonTargetLevel) {
+		Game.UpgradeDragon();	// No-op / returns false if not affordable yet.
+		return;
+	}
+
+	if (!AA.Cache.aurasSet) AA.Dragon.setAuras();
+}
+
+/**
+ * Looks up an aura's ID by its display name. Game.dragonAuras is a plain
+ * object keyed by aura ID (not a real Array), so it has no .findIndex() -
+ * we walk Object.keys() instead, which works whether dragonAuras happens to
+ * be an object or an array.
+ * @param {string} name - The aura's exact display name (e.g. "Breath of Milk").
+ * @returns {number} The aura ID, or -1 if not found.
+ */
+AA.Dragon.auraIdByName = function(name) {
+	if (!name) return -1;
+	var keys = Object.keys(Game.dragonAuras);
+	for (var i = 0; i < keys.length; i++) {
+		if (Game.dragonAuras[keys[i]].name === name) return Number(keys[i]);
+	}
+	return -1;
+}
+
+/**
+ * Assigns the configured primary/secondary auras by name, once the target
+ * dragon level has been reached. If AA.Settings.dragonFreeAuras is on,
+ * assigns directly (bypassing the normal Heavenly Chip switching cost) via
+ * Game.UpdateDragon(); otherwise uses Game.SetDragonAura() so the switch
+ * behaves - and costs - exactly like clicking it in the UI. Either way this
+ * only runs once per ascension (AA.Cache.aurasSet), since re-running it
+ * every tick would otherwise repeatedly pay the switching cost with the
+ * costed path.
+ */
+AA.Dragon.setAuras = function() {
+	var primaryId = AA.Dragon.auraIdByName(AA.Settings.dragonAura1);
+	var secondaryId = AA.Dragon.auraIdByName(AA.Settings.dragonAura2);
+
+	if (primaryId === -1 && AA.Settings.dragonAura1) {
+		AA.errorNotify('Primary aura "' + AA.Settings.dragonAura1 + '" was not found. Check the spelling in Auto Ascend\'s settings.');
+	}
+	if (secondaryId === -1 && AA.Settings.dragonAura2) {
+		AA.errorNotify('Secondary aura "' + AA.Settings.dragonAura2 + '" was not found. Check the spelling in Auto Ascend\'s settings.');
+	}
+
+	if (AA.Settings.dragonFreeAuras) {
+		// Plain property assignment - the game reads dragonAura/dragonAura2
+		// directly wherever their effects are calculated, so there's no
+		// separate "apply"/"update" call needed (and no such function exists
+		// in this version's API; an earlier attempt to call one was wrong).
+		if (primaryId !== -1) Game.dragonAura = primaryId;
+		if (secondaryId !== -1) Game.dragonAura2 = secondaryId;
+	} else {
+		if (primaryId !== -1) Game.SetDragonAura(primaryId, 0);
+		if (secondaryId !== -1) Game.SetDragonAura(secondaryId, 1);
+	}
+
+	AA.Cache.aurasSet = true;
 }
 
 /*******************************************************************************
@@ -287,6 +373,12 @@ AA.Display.addOptionsMenu = function() {
 		listing.appendChild(AA.Display.addSwitch(AA.Settings, 'autoAscend', 'Automatically ascend and reincarnate once the Heavenly Chip goal below is reached.', ['Auto Ascend Off', 'Auto Ascend On'], true));
 		listing.appendChild(AA.Display.addSlider(AA.Settings, 'hcGoal', 'Target Heavenly Chips to gain before ascending.', 'HC', 0, 1000, 1));
 		listing.appendChild(AA.Display.addSlider(AA.Settings, 'Interval', 'How often Auto Ascend checks buildings/upgrades/goal.', 'ms', 250, 10000, 250, true));
+
+		listing.appendChild(AA.Display.addSwitch(AA.Settings, 'autoDragon', 'Automatically level the dragon and assign auras.', ['Auto Dragon Off', 'Auto Dragon On'], true));
+		listing.appendChild(AA.Display.addSlider(AA.Settings, 'dragonTargetLevel', 'Target dragon level to reach before assigning auras.', 'lvl', 0, (Game.dragonLevels ? Game.dragonLevels.length - 1 : 25), 1));
+		listing.appendChild(AA.Display.addSwitch(AA.Settings, 'dragonFreeAuras', 'Assign auras directly (skip the Heavenly Chip switching cost).', ['Costed Switch', 'Free Switch'], false));
+		listing.appendChild(AA.Display.addTextInput(AA.Settings, 'dragonAura1', 'Primary aura name (e.g. Breath of Milk).'));
+		listing.appendChild(AA.Display.addTextInput(AA.Settings, 'dragonAura2', 'Secondary aura name (e.g. Dragon\'s Fortune).'));
 
 		frag.appendChild(listing);
 	}
@@ -413,6 +505,44 @@ AA.Display.addSlider = function(obj, key, desc, units, min, max, step, restartLo
 	return frag;
 }
 
+/**
+ * Returns a fragment containing a free-text input bound to AA.Settings[key].
+ * Used for settings a slider/switch can't express, like aura names. Commits
+ * the value on blur/Enter rather than on every keystroke, both to avoid
+ * spamming re-renders and because a partially-typed name shouldn't be looked
+ * up mid-type.
+ * @param {Object} obj - The object holding the setting (AA.Settings).
+ * @param {string} key - The property name being edited.
+ * @param {string} desc - Description shown below the input.
+ * @returns {DocumentFragment}
+ */
+AA.Display.addTextInput = function(obj, key, desc) {
+	var frag = document.createDocumentFragment();
+
+	var input = document.createElement('input');
+	input.type = 'text';
+	input.value = obj[key] || '';
+	input.id = 'AA ' + key + ' Input';
+	input.style.width = '180px';
+	input.style.margin = '4px 0';
+	var commit = function() {
+		obj[key] = l('AA ' + key + ' Input').value;
+		AA.Cache.aurasSet = false;	// A changed aura name should be re-applied.
+		PlaySound('snd/tick.mp3');
+	}
+	input.onblur = commit;
+	input.onkeydown = function(e) {if (e.key === 'Enter') {commit(); input.blur();}};
+	frag.appendChild(input);
+	frag.appendChild(document.createElement('br'));
+
+	var label = document.createElement('label');
+	label.textContent = desc;
+	frag.appendChild(label);
+	frag.appendChild(document.createElement('br'));
+
+	return frag;
+}
+
 /*******************************************************************************
  * Settings
  *
@@ -425,6 +555,15 @@ AA.Settings = {
 	'autoAscend': 0,	// Whether to auto-ascend once the HC goal is met.
 	'hcGoal': 1,		// Target Heavenly Chips to gain before ascending.
 	'Interval': 2000,	// How often (ms) the logic loop runs.
+	'autoDragon': 0,	// Whether to auto-level the dragon and assign auras.
+	'dragonTargetLevel': 5,	// Dragon level to reach before assigning auras.
+	'dragonFreeAuras': 1,	// Whether to bypass the HC cost when assigning auras.
+						// Defaults on: the costed path (Game.SetDragonAura) pops
+						// an in-game confirmation dialog that automation can't
+						// click through, so free assignment is the only option
+						// that works unattended.
+	'dragonAura1': 'Breath of Milk',	// Primary aura name to assign by.
+	'dragonAura2': '',	// Secondary aura name to assign by.
 	'S': 1,				// Whether Auto Ascend's settings are collapsed (0 = collapsed).
 }
 
