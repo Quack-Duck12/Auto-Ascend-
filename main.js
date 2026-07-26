@@ -1,6 +1,7 @@
 /*******************************************************************************
  * AutoAscend.js
  *
+ *
  * A lightweight Cookie Clicker mod that automatically buys buildings/upgrades,
  * tracks Heavenly Chip gain, ascends + reincarnates once a target HC goal
  * is reached, levels/auras the dragon, and configures the Pantheon. Structured
