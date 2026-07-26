@@ -8,18 +8,18 @@
  * Vanilla Mod API only - no CCSE dependency.
  ******************************************************************************/
 var AA = {
-	'Cache': {},	// Temporary Storage
-	'Display': {},	// Display Functions
-	'Game': {},	// Copies of game functions and data
-	'Settings': {},	// Settings
-	'Buyer': {},	// Auto-buy logic
-	'Ascension': {},	// Auto-ascend / reincarnate logic
-	'Dragon': {},	// Auto-level / auto-aura logic
-	'Pantheon': {},	// Auto Pantheon logic
-	'Version': {	// Version Information
-		'CC': '2.052',
-		'AA': '0.2',
-	}
+    'Cache': {},    // Temporary Storage
+    'Display': {},  // Display Functions
+    'Game': {}, // Copies of game functions and data
+    'Settings': {}, // Settings
+    'Buyer': {},    // Auto-buy logic
+    'Ascension': {},    // Auto-ascend / reincarnate logic
+    'Dragon': {},   // Auto-level / auto-aura logic
+    'Pantheon': {}, // Auto Pantheon logic
+    'Version': {    // Version Information
+        'CC': '2.052',
+        'AA': '0.2',
+    }
 }
 
 AA.Version.Full = AA.Version.CC + ' / ' + AA.Version.AA;
@@ -35,25 +35,25 @@ AA.Version.Full = AA.Version.CC + ' / ' + AA.Version.AA;
  * the logic loop.
  */
 AA.init = function() {
-	AA.Cache.loaded = false;
+    AA.Cache.loaded = false;
 
-	setTimeout(function() {
-		// If Auto Ascend's save data hasn't been loaded by now, fall back to defaults.
-		if (!AA.Cache.loaded) {AA.load(false)};
+    setTimeout(function() {
+        // If Auto Ascend's save data hasn't been loaded by now, fall back to defaults.
+        if (!AA.Cache.loaded) {AA.load(false)};
 
-		// Inject into the Options menu the same way AutoCookie does.
-		AA.Game.UpdateMenu = Game.UpdateMenu;
-		Game.UpdateMenu = function() {
-			AA.Game.UpdateMenu();
-			AA.Display.UpdateMenu();
-		}
+        // Inject into the Options menu the same way AutoCookie does.
+        AA.Game.UpdateMenu = Game.UpdateMenu;
+        Game.UpdateMenu = function() {
+            AA.Game.UpdateMenu();
+            AA.Display.UpdateMenu();
+        }
 
-		// Start the main logic loop.
-		AA.Cache.logicIntvl = setInterval(AA.logicTick, AA.Settings.Interval);
+        // Start the main logic loop.
+        AA.Cache.logicIntvl = setInterval(AA.logicTick, AA.Settings.Interval);
 
-		// Notify the player that Auto Ascend has loaded.
-		if (Game.prefs.popups) {Game.Popup('Auto Ascend ' + AA.Version.Full + ' loaded.')} else {Game.Notify('Auto Ascend ' + AA.Version.Full + ' loaded.', '', '', 1, 1)}
-	}, 500);
+        // Notify the player that Auto Ascend has loaded.
+        if (Game.prefs.popups) {Game.Popup('Auto Ascend ' + AA.Version.Full + ' loaded.')} else {Game.Notify('Auto Ascend ' + AA.Version.Full + ' loaded.', '', '', 1, 1)}
+    }, 500);
 }
 
 /**
@@ -61,7 +61,7 @@ AA.init = function() {
  * @returns {string}
  */
 AA.save = function() {
-	return JSON.stringify(AA.Settings);
+    return JSON.stringify(AA.Settings);
 }
 
 /**
@@ -70,24 +70,24 @@ AA.save = function() {
  * @param {string} saveStr - A stringified JSON containing AA.Settings.
  */
 AA.load = function(saveStr) {
-	AA.Cache.loaded = true;
+    AA.Cache.loaded = true;
 
-	if (saveStr) {try {
-		var saveData = JSON.parse(saveStr);
-		for (var setting in saveData) {
-			if (AA.Settings.hasOwnProperty(setting)) {
-				AA.Settings[setting] = saveData[setting];
-			}
-		}
-	} catch(err) {
-		console.error(err);
-		console.log('Save Data: ' + saveStr);
-		AA.errorNotify('Your save data could not be loaded due to an error. Your raw save data has been logged on your browser\'s javascript console.');
-	}}
+    if (saveStr) {try {
+        var saveData = JSON.parse(saveStr);
+        for (var setting in saveData) {
+            if (AA.Settings.hasOwnProperty(setting)) {
+                AA.Settings[setting] = saveData[setting];
+            }
+        }
+    } catch(err) {
+        console.error(err);
+        console.log('Save Data: ' + saveStr);
+        AA.errorNotify('Your save data could not be loaded due to an error. Your raw save data has been logged on your browser\'s javascript console.');
+    }}
 
-	// Restart the logic loop with the (possibly restored) interval.
-	clearInterval(AA.Cache.logicIntvl);
-	AA.Cache.logicIntvl = setInterval(AA.logicTick, AA.Settings.Interval);
+    // Restart the logic loop with the (possibly restored) interval.
+    clearInterval(AA.Cache.logicIntvl);
+    AA.Cache.logicIntvl = setInterval(AA.logicTick, AA.Settings.Interval);
 }
 
 /*******************************************************************************
@@ -98,23 +98,23 @@ AA.load = function(saveStr) {
  * @param {string} errorMessage - The error message to be displayed.
  */
 AA.errorNotify = function(errorMessage) {
-	if (Game.prefs.popups) {
-		Game.Popup('Auto Ascend ' + AA.Version.Full + ' Error. ' + errorMessage)
-	} else {
-		Game.Notify('Auto Ascend ' + AA.Version.Full + ' Error', errorMessage)
-	}
+    if (Game.prefs.popups) {
+        Game.Popup('Auto Ascend ' + AA.Version.Full + ' Error. ' + errorMessage)
+    } else {
+        Game.Notify('Auto Ascend ' + AA.Version.Full + ' Error', errorMessage)
+    }
 }
 
 /**
  * The main logic loop. Called at AA.Settings.Interval by AA.Cache.logicIntvl.
  */
 AA.logicTick = function() {
-	if (!AA.Settings.enabled) return;
+    if (!AA.Settings.enabled) return;
 
-	if (AA.Settings.autoBuy) AA.Buyer.update();
-	if (AA.Settings.autoAscend) AA.Ascension.update();
-	if (AA.Settings.autoDragon) AA.Dragon.update();
-	if (AA.Settings.autoPantheon) AA.Pantheon.update();
+    if (AA.Settings.autoBuy) AA.Buyer.update();
+    if (AA.Settings.autoAscend) AA.Ascension.update();
+    if (AA.Settings.autoDragon) AA.Dragon.update();
+    if (AA.Settings.autoPantheon) AA.Pantheon.update();
 }
 
 /*******************************************************************************
@@ -137,8 +137,8 @@ AA.logicTick = function() {
  * Runs the upgrade buyer, then the building buyer.
  */
 AA.Buyer.update = function() {
-	AA.Buyer.buyUpgrades();
-	AA.Buyer.buyBuildings();
+    AA.Buyer.buyUpgrades();
+    AA.Buyer.buyBuildings();
 }
 
 /**
@@ -151,7 +151,7 @@ AA.Buyer.update = function() {
  * @returns {boolean}
  */
 AA.Buyer.isPriorityUpgrade = function(upgrade) {
-	return upgrade.pool === 'cookie' || !!upgrade.kitten;
+    return upgrade.pool === 'cookie' || !!upgrade.kitten;
 }
 
 /**
@@ -180,61 +180,61 @@ AA.Buyer.isPriorityUpgrade = function(upgrade) {
  * The scan restarts after each purchase since buying mutates UpgradesInStore.
  */
 AA.Buyer.buyUpgrades = function() {
-	if (Game.Has('Inspired checklist')) {
-		// Native bulk-buy: instantly purchases everything affordable and
-		// unvaulted, in store order, in a single call. Nothing left for us
-		// to do here - and it already respects the player's Vault, so a
-		// priority upgrade the player wants held back can just be vaulted
-		// (Shift-click it in the store) instead of us guessing at priority.
-		Game.storeBuyAll();
-		return;
-	}
+    if (Game.Has('Inspired checklist')) {
+        // Native bulk-buy: instantly purchases everything affordable and
+        // unvaulted, in store order, in a single call. Nothing left for us
+        // to do here - and it already respects the player's Vault, so a
+        // priority upgrade the player wants held back can just be vaulted
+        // (Shift-click it in the store) instead of us guessing at priority.
+        Game.storeBuyAll();
+        return;
+    }
 
-	var bought = true;
-	var safety = 0;	// Guards against an unexpected infinite loop.
+    var bought = true;
+    var safety = 0; // Guards against an unexpected infinite loop.
 
-	while (bought && safety < 1000) {
-		bought = false;
-		var priorityMode = AA.Cache.buyUpgradesPriorityTurn;
+    while (bought && safety < 1000) {
+        bought = false;
+        var priorityMode = AA.Cache.buyUpgradesPriorityTurn;
 
-		// Priority-mode step: priority upgrades (cookie production /
-		// kitten) only.
-		if (priorityMode) {
-			for (var i = 0; i < Game.UpgradesInStore.length; i++) {
-				var upgrade = Game.UpgradesInStore[i];
-				if (upgrade.pool === 'toggle') continue;
-				if (!AA.Buyer.isPriorityUpgrade(upgrade)) continue;
-				if (upgrade.canBuy()) {
-					upgrade.buy();
-					bought = true;
-					break;	// UpgradesInStore just mutated, restart the scan.
-				}
-			}
-		}
+        // Priority-mode step: priority upgrades (cookie production /
+        // kitten) only.
+        if (priorityMode) {
+            for (var i = 0; i < Game.UpgradesInStore.length; i++) {
+                var upgrade = Game.UpgradesInStore[i];
+                if (upgrade.pool === 'toggle') continue;
+                if (!AA.Buyer.isPriorityUpgrade(upgrade)) continue;
+                if (upgrade.canBuy()) {
+                    upgrade.buy();
+                    bought = true;
+                    break;  // UpgradesInStore just mutated, restart the scan.
+                }
+            }
+        }
 
-		// Normal-mode step: always runs this when priorityMode is false;
-		// priority mode only falls back to it when no priority upgrade was
-		// affordable. Buys the next affordable non-toggle upgrade, in store
-		// order, regardless of priority status.
-		if (!bought) {
-			for (var j = 0; j < Game.UpgradesInStore.length; j++) {
-				var fallbackUpgrade = Game.UpgradesInStore[j];
-				if (fallbackUpgrade.pool === 'toggle') continue;
-				if (fallbackUpgrade.canBuy()) {
-					fallbackUpgrade.buy();
-					bought = true;
-					break;
-				}
-			}
-		}
+        // Normal-mode step: always runs this when priorityMode is false;
+        // priority mode only falls back to it when no priority upgrade was
+        // affordable. Buys the next affordable non-toggle upgrade, in store
+        // order, regardless of priority status.
+        if (!bought) {
+            for (var j = 0; j < Game.UpgradesInStore.length; j++) {
+                var fallbackUpgrade = Game.UpgradesInStore[j];
+                if (fallbackUpgrade.pool === 'toggle') continue;
+                if (fallbackUpgrade.canBuy()) {
+                    fallbackUpgrade.buy();
+                    bought = true;
+                    break;
+                }
+            }
+        }
 
-		// Flip for the next purchase, whether or not this one succeeded, so
-		// a tick that can only afford one purchase still alternates which
-		// mode gets first look next tick instead of always favoring one.
-		AA.Cache.buyUpgradesPriorityTurn = !priorityMode;
+        // Flip for the next purchase, whether or not this one succeeded, so
+        // a tick that can only afford one purchase still alternates which
+        // mode gets first look next tick instead of always favoring one.
+        AA.Cache.buyUpgradesPriorityTurn = !priorityMode;
 
-		safety++;
-	}
+        safety++;
+    }
 }
 
 /**
@@ -244,21 +244,21 @@ AA.Buyer.buyUpgrades = function() {
  * impactful building available rather than trickling into whatever's cheapest.
  */
 AA.Buyer.buyBuildings = function() {
-	var bought = true;
-	var safety = 0;	// Guards against an unexpected infinite loop.
+    var bought = true;
+    var safety = 0; // Guards against an unexpected infinite loop.
 
-	while (bought && safety < 1000) {
-		bought = false;
-		var affordable = Game.ObjectsById.filter(function(building) {
-			return Game.cookies >= building.price;
-		});
-		if (affordable.length) {
-			affordable.sort(function(a, b) {return b.price - a.price});
-			affordable[0].buy(1);
-			bought = true;
-		}
-		safety++;
-	}
+    while (bought && safety < 1000) {
+        bought = false;
+        var affordable = Game.ObjectsById.filter(function(building) {
+            return Game.cookies >= building.price;
+        });
+        if (affordable.length) {
+            affordable.sort(function(a, b) {return b.price - a.price});
+            affordable[0].buy(1);
+            bought = true;
+        }
+        safety++;
+    }
 }
 
 /*******************************************************************************
@@ -269,12 +269,12 @@ AA.Buyer.buyBuildings = function() {
  * if so, kicks off ascension + reincarnation.
  */
 AA.Ascension.update = function() {
-	if (AA.Cache.ascending) return;	// Already mid-ascension, don't retrigger.
+    if (AA.Cache.ascending) return; // Already mid-ascension, don't retrigger.
 
-	var gain = AA.Ascension.calcHCGain();
-	if (gain >= AA.Settings.hcGoal) {
-		AA.Ascension.ascend();
-	}
+    var gain = AA.Ascension.calcHCGain();
+    if (gain >= AA.Settings.hcGoal) {
+        AA.Ascension.ascend();
+    }
 }
 
 /**
@@ -285,7 +285,7 @@ AA.Ascension.update = function() {
  * @returns {number}
  */
 AA.Ascension.calcHCGain = function() {
-	return Math.floor(Game.HowMuchPrestige(Game.cookiesReset + Game.cookiesEarned)) - Game.prestige;
+    return Math.floor(Game.HowMuchPrestige(Game.cookiesReset + Game.cookiesEarned)) - Game.prestige;
 }
 
 /**
@@ -299,9 +299,9 @@ AA.Ascension.calcHCGain = function() {
  * instead.
  */
 AA.Ascension.ascend = function() {
-	AA.Cache.ascending = true;
-	Game.Ascend(1);
-	AA.Ascension.waitForAscendScreen(0);
+    AA.Cache.ascending = true;
+    Game.Ascend(1);
+    AA.Ascension.waitForAscendScreen(0);
 }
 
 /**
@@ -311,14 +311,14 @@ AA.Ascension.ascend = function() {
  * @param {number} attempts - How many times we've polled so far.
  */
 AA.Ascension.waitForAscendScreen = function(attempts) {
-	if (Game.OnAscend) {
-		setTimeout(AA.Ascension.reincarnate, 500);
-	} else if (attempts < 150) {
-		setTimeout(function() {AA.Ascension.waitForAscendScreen(attempts + 1)}, 200);
-	} else {
-		AA.errorNotify('Timed out waiting for the ascend screen to open; skipped auto-reincarnate this cycle.');
-		AA.Cache.ascending = false;
-	}
+    if (Game.OnAscend) {
+        setTimeout(AA.Ascension.reincarnate, 500);
+    } else if (attempts < 150) {
+        setTimeout(function() {AA.Ascension.waitForAscendScreen(attempts + 1)}, 200);
+    } else {
+        AA.errorNotify('Timed out waiting for the ascend screen to open; skipped auto-reincarnate this cycle.');
+        AA.Cache.ascending = false;
+    }
 }
 
 /**
@@ -327,10 +327,10 @@ AA.Ascension.waitForAscendScreen = function(attempts) {
  * levels/auras are available or desired.
  */
 AA.Ascension.reincarnate = function() {
-	Game.Reincarnate(1);
-	console.log(Game.resets);
-	AA.Cache.ascending = false;
-	AA.Cache.aurasSet = false;
+    Game.Reincarnate(1);
+    console.log(Game.resets);
+    AA.Cache.ascending = false;
+    AA.Cache.aurasSet = false;
 }
 
 /*******************************************************************************
@@ -350,14 +350,14 @@ AA.Ascension.reincarnate = function() {
  * affordable), otherwise assigns the configured auras once per ascension.
  */
 AA.Dragon.update = function() {
-	if (!Game.dragonLevel && Game.dragonLevel !== 0) return;	// Dragon not unlocked yet.
+    if (!Game.dragonLevel && Game.dragonLevel !== 0) return;    // Dragon not unlocked yet.
 
-	if (Game.dragonLevel < AA.Settings.dragonTargetLevel) {
-		Game.UpgradeDragon();	// No-op / returns false if not affordable yet.
-		return;
-	}
+    if (Game.dragonLevel < AA.Settings.dragonTargetLevel) {
+        Game.UpgradeDragon();   // No-op / returns false if not affordable yet.
+        return;
+    }
 
-	if (!AA.Cache.aurasSet) AA.Dragon.setAuras();
+    if (!AA.Cache.aurasSet) AA.Dragon.setAuras();
 }
 
 /**
@@ -369,12 +369,12 @@ AA.Dragon.update = function() {
  * @returns {number} The aura ID, or -1 if not found.
  */
 AA.Dragon.auraIdByName = function(name) {
-	if (!name) return -1;
-	var keys = Object.keys(Game.dragonAuras);
-	for (var i = 0; i < keys.length; i++) {
-		if (Game.dragonAuras[keys[i]].name === name) return Number(keys[i]);
-	}
-	return -1;
+    if (!name) return -1;
+    var keys = Object.keys(Game.dragonAuras);
+    for (var i = 0; i < keys.length; i++) {
+        if (Game.dragonAuras[keys[i]].name === name) return Number(keys[i]);
+    }
+    return -1;
 }
 
 /**
@@ -388,29 +388,29 @@ AA.Dragon.auraIdByName = function(name) {
  * costed path.
  */
 AA.Dragon.setAuras = function() {
-	var primaryId = AA.Dragon.auraIdByName(AA.Settings.dragonAura1);
-	var secondaryId = AA.Dragon.auraIdByName(AA.Settings.dragonAura2);
+    var primaryId = AA.Dragon.auraIdByName(AA.Settings.dragonAura1);
+    var secondaryId = AA.Dragon.auraIdByName(AA.Settings.dragonAura2);
 
-	if (primaryId === -1 && AA.Settings.dragonAura1) {
-		AA.errorNotify('Primary aura "' + AA.Settings.dragonAura1 + '" was not found. Check the spelling in Auto Ascend\'s settings.');
-	}
-	if (secondaryId === -1 && AA.Settings.dragonAura2) {
-		AA.errorNotify('Secondary aura "' + AA.Settings.dragonAura2 + '" was not found. Check the spelling in Auto Ascend\'s settings.');
-	}
+    if (primaryId === -1 && AA.Settings.dragonAura1) {
+        AA.errorNotify('Primary aura "' + AA.Settings.dragonAura1 + '" was not found. Check the spelling in Auto Ascend\'s settings.');
+    }
+    if (secondaryId === -1 && AA.Settings.dragonAura2) {
+        AA.errorNotify('Secondary aura "' + AA.Settings.dragonAura2 + '" was not found. Check the spelling in Auto Ascend\'s settings.');
+    }
 
-	if (AA.Settings.dragonFreeAuras) {
-		// Plain property assignment - the game reads dragonAura/dragonAura2
-		// directly wherever their effects are calculated, so there's no
-		// separate "apply"/"update" call needed (and no such function exists
-		// in this version's API; an earlier attempt to call one was wrong).
-		if (primaryId !== -1) Game.dragonAura = primaryId;
-		if (secondaryId !== -1) Game.dragonAura2 = secondaryId;
-	} else {
-		if (primaryId !== -1) Game.SetDragonAura(primaryId, 0);
-		if (secondaryId !== -1) Game.SetDragonAura(secondaryId, 1);
-	}
+    if (AA.Settings.dragonFreeAuras) {
+        // Plain property assignment - the game reads dragonAura/dragonAura2
+        // directly wherever their effects are calculated, so there's no
+        // separate "apply"/"update" call needed (and no such function exists
+        // in this version's API; an earlier attempt to call one was wrong).
+        if (primaryId !== -1) Game.dragonAura = primaryId;
+        if (secondaryId !== -1) Game.dragonAura2 = secondaryId;
+    } else {
+        if (primaryId !== -1) Game.SetDragonAura(primaryId, 0);
+        if (secondaryId !== -1) Game.SetDragonAura(secondaryId, 1);
+    }
 
-	AA.Cache.aurasSet = true;
+    AA.Cache.aurasSet = true;
 }
 
 /*******************************************************************************
@@ -430,14 +430,14 @@ AA.Dragon.setAuras = function() {
  * swaps are available, and the desired configuration isn't already active.
  */
 AA.Pantheon.update = function() {
-	var minigame = Game.Objects['Temple'] && Game.Objects['Temple'].minigame;
-	if (!minigame) return;	// Temple/Pantheon minigame not loaded yet.
+    var minigame = Game.Objects['Temple'] && Game.Objects['Temple'].minigame;
+    if (!minigame) return;  // Temple/Pantheon minigame not loaded yet.
 
-	if (minigame.swaps < 3) return;	// Not enough swaps to safely reconfigure.
+    if (minigame.swaps < 3) return; // Not enough swaps to safely reconfigure.
 
-	if (AA.Pantheon.isConfigured(minigame)) return;
+    if (AA.Pantheon.isConfigured(minigame)) return;
 
-	AA.Pantheon.slotGods(minigame);
+    AA.Pantheon.slotGods(minigame);
 }
 
 /**
@@ -448,16 +448,16 @@ AA.Pantheon.update = function() {
  * @returns {boolean}
  */
 AA.Pantheon.isConfigured = function(minigame) {
-	var desired = [AA.Settings.pantheonSlot1, AA.Settings.pantheonSlot2, AA.Settings.pantheonSlot3];
+    var desired = [AA.Settings.pantheonSlot1, AA.Settings.pantheonSlot2, AA.Settings.pantheonSlot3];
 
-	for (var i = 0; i < 3; i++) {
-		if (!desired[i]) continue;	// No god configured for this slot; don't require a match.
+    for (var i = 0; i < 3; i++) {
+        if (!desired[i]) continue;  // No god configured for this slot; don't require a match.
 
-		var wantedId = AA.Pantheon.idByName(minigame, desired[i]);
-		if (wantedId === -1) continue;	// Unresolvable name; isConfigured can't judge this slot either way.
-		if (minigame.slot[i] !== wantedId) return false;
-	}
-	return true;
+        var wantedId = AA.Pantheon.idByName(minigame, desired[i]);
+        if (wantedId === -1) continue;  // Unresolvable name; isConfigured can't judge this slot either way.
+        if (minigame.slot[i] !== wantedId) return false;
+    }
+    return true;
 }
 
 /**
@@ -470,27 +470,27 @@ AA.Pantheon.isConfigured = function(minigame) {
  * @param {Object} minigame - Game.Objects['Temple'].minigame.
  */
 AA.Pantheon.slotGods = function(minigame) {
-	var desired = [AA.Settings.pantheonSlot1, AA.Settings.pantheonSlot2, AA.Settings.pantheonSlot3];
+    var desired = [AA.Settings.pantheonSlot1, AA.Settings.pantheonSlot2, AA.Settings.pantheonSlot3];
 
-	for (var i = 0; i < 3; i++) {
-		var name = desired[i];
-		if (!name) continue;	// No god configured for this slot; leave as-is.
+    for (var i = 0; i < 3; i++) {
+        var name = desired[i];
+        if (!name) continue;    // No god configured for this slot; leave as-is.
 
-		var god = AA.Pantheon.godByName(minigame, name);
-		if (god) {
-			minigame.slotGod(god, i);
-		} else {
-			AA.errorNotify('Pantheon god "' + name + '" was not found. Check the spelling in Auto Ascend\'s settings.');
-		}
-	}
+        var god = AA.Pantheon.godByName(minigame, name);
+        if (god) {
+            minigame.slotGod(god, i);
+        } else {
+            AA.errorNotify('Pantheon god "' + name + '" was not found. Check the spelling in Auto Ascend\'s settings.');
+        }
+    }
 
-	// Reproduce the refresh pipeline a manual drag-and-drop would trigger:
-	// re-run the minigame's own logic/draw, recalculate CpS with the new
-	// god effects applied, and refresh the game's menus/tooltips.
-	if (minigame.logic) minigame.logic();
-	if (minigame.draw) minigame.draw();
-	Game.CalculateGains();
-	Game.UpdateMenu();
+    // Reproduce the refresh pipeline a manual drag-and-drop would trigger:
+    // re-run the minigame's own logic/draw, recalculate CpS with the new
+    // god effects applied, and refresh the game's menus/tooltips.
+    if (minigame.logic) minigame.logic();
+    if (minigame.draw) minigame.draw();
+    Game.CalculateGains();
+    Game.UpdateMenu();
 }
 
 /**
@@ -504,12 +504,12 @@ AA.Pantheon.slotGods = function(minigame) {
  * @returns {Object|null}
  */
 AA.Pantheon.godByName = function(minigame, name) {
-	if (!name) return null;
-	var lname = name.toLowerCase();
-	for (var i = 0; i < minigame.godsById.length; i++) {
-		if (minigame.godsById[i].name.toLowerCase().indexOf(lname) === 0) return minigame.godsById[i];
-	}
-	return null;
+    if (!name) return null;
+    var lname = name.toLowerCase();
+    for (var i = 0; i < minigame.godsById.length; i++) {
+        if (minigame.godsById[i].name.toLowerCase().indexOf(lname) === 0) return minigame.godsById[i];
+    }
+    return null;
 }
 
 /**
@@ -520,8 +520,8 @@ AA.Pantheon.godByName = function(minigame, name) {
  * @returns {number} The god's ID, or -1 if not found.
  */
 AA.Pantheon.idByName = function(minigame, name) {
-	var god = AA.Pantheon.godByName(minigame, name);
-	return god ? minigame.godsById.indexOf(god) : -1;
+    var god = AA.Pantheon.godByName(minigame, name);
+    return god ? minigame.godsById.indexOf(god) : -1;
 }
 
 /*******************************************************************************
@@ -531,9 +531,9 @@ AA.Pantheon.idByName = function(minigame, name) {
  * Calls the appropriate function to update Auto Ascend's portion of the menu.
  */
 AA.Display.UpdateMenu = function() {
-	if (Game.onMenu === 'prefs') {
-		AA.Display.addOptionsMenu();
-	}
+    if (Game.onMenu === 'prefs') {
+        AA.Display.addOptionsMenu();
+    }
 }
 
 /**
@@ -541,46 +541,46 @@ AA.Display.UpdateMenu = function() {
  * Options menu, matching AutoCookie's visual style.
  */
 AA.Display.addOptionsMenu = function() {
-	var frag = document.createDocumentFragment();
+    var frag = document.createDocumentFragment();
 
-	var titleDiv = document.createElement('div');
-	titleDiv.className = 'title';
-	titleDiv.style.color = 'gold';
-	titleDiv.textContent = 'Auto Ascend Settings ';
-	titleDiv.appendChild(AA.Display.addCollapseButton(AA.Settings, 'S'));
-	frag.appendChild(titleDiv);
+    var titleDiv = document.createElement('div');
+    titleDiv.className = 'title';
+    titleDiv.style.color = 'gold';
+    titleDiv.textContent = 'Auto Ascend Settings ';
+    titleDiv.appendChild(AA.Display.addCollapseButton(AA.Settings, 'S'));
+    frag.appendChild(titleDiv);
 
-	if (AA.Settings.S) {
-		var versionDiv = document.createElement('div');
-		versionDiv.className = 'listing';
-		versionDiv.textContent = 'Version: ' + AA.Version.Full;
-		frag.appendChild(versionDiv);
+    if (AA.Settings.S) {
+        var versionDiv = document.createElement('div');
+        versionDiv.className = 'listing';
+        versionDiv.textContent = 'Version: ' + AA.Version.Full;
+        frag.appendChild(versionDiv);
 
-		var listing = document.createElement('div');
-		listing.className = 'listing';
+        var listing = document.createElement('div');
+        listing.className = 'listing';
 
-		listing.appendChild(AA.Display.addSwitch(AA.Settings, 'enabled', 'Auto Ascend Enabled', ['Disabled', 'Enabled'], true));
-		listing.appendChild(AA.Display.addSwitch(AA.Settings, 'autoBuy', 'Automatically buy buildings and upgrades.', ['Auto Buy Off', 'Auto Buy On'], true));
-		listing.appendChild(AA.Display.addSwitch(AA.Settings, 'autoAscend', 'Automatically ascend and reincarnate once the Heavenly Chip goal below is reached.', ['Auto Ascend Off', 'Auto Ascend On'], true));
-		listing.appendChild(AA.Display.addSlider(AA.Settings, 'hcGoal', 'Target Heavenly Chips to gain before ascending.', 'HC', 0, 1000, 1));
-		listing.appendChild(AA.Display.addSlider(AA.Settings, 'Interval', 'How often Auto Ascend checks buildings/upgrades/goal.', 'ms', 50, 10000, 50, true));
+        listing.appendChild(AA.Display.addSwitch(AA.Settings, 'enabled', 'Auto Ascend Enabled', ['Disabled', 'Enabled'], true));
+        listing.appendChild(AA.Display.addSwitch(AA.Settings, 'autoBuy', 'Automatically buy buildings and upgrades.', ['Auto Buy Off', 'Auto Buy On'], true));
+        listing.appendChild(AA.Display.addSwitch(AA.Settings, 'autoAscend', 'Automatically ascend and reincarnate once the Heavenly Chip goal below is reached.', ['Auto Ascend Off', 'Auto Ascend On'], true));
+        listing.appendChild(AA.Display.addSlider(AA.Settings, 'hcGoal', 'Target Heavenly Chips to gain before ascending.', 'HC', 0, 1000, 1));
+        listing.appendChild(AA.Display.addSlider(AA.Settings, 'Interval', 'How often Auto Ascend checks buildings/upgrades/goal.', 'ms', 50, 10000, 50, true));
 
-		listing.appendChild(AA.Display.addSwitch(AA.Settings, 'autoDragon', 'Automatically level the dragon and assign auras.', ['Auto Dragon Off', 'Auto Dragon On'], true));
-		listing.appendChild(AA.Display.addSlider(AA.Settings, 'dragonTargetLevel', 'Target dragon level to reach before assigning auras.', 'lvl', 0, (Game.dragonLevels ? Game.dragonLevels.length - 1 : 25), 1));
-		listing.appendChild(AA.Display.addSwitch(AA.Settings, 'dragonFreeAuras', 'Assign auras directly (skip the Heavenly Chip switching cost).', ['Costed Switch', 'Free Switch'], false));
-		listing.appendChild(AA.Display.addTextInput(AA.Settings, 'dragonAura1', 'Primary aura name (e.g. Breath of Milk).'));
-		listing.appendChild(AA.Display.addTextInput(AA.Settings, 'dragonAura2', 'Secondary aura name (e.g. Dragon\'s Fortune).'));
+        listing.appendChild(AA.Display.addSwitch(AA.Settings, 'autoDragon', 'Automatically level the dragon and assign auras.', ['Auto Dragon Off', 'Auto Dragon On'], true));
+        listing.appendChild(AA.Display.addSlider(AA.Settings, 'dragonTargetLevel', 'Target dragon level to reach before assigning auras.', 'lvl', 0, (Game.dragonLevels ? Game.dragonLevels.length - 1 : 25), 1));
+        listing.appendChild(AA.Display.addSwitch(AA.Settings, 'dragonFreeAuras', 'Assign auras directly (skip the Heavenly Chip switching cost).', ['Costed Switch', 'Free Switch'], false));
+        listing.appendChild(AA.Display.addTextInput(AA.Settings, 'dragonAura1', 'Primary aura name (e.g. Breath of Milk).'));
+        listing.appendChild(AA.Display.addTextInput(AA.Settings, 'dragonAura2', 'Secondary aura name (e.g. Dragon\'s Fortune).'));
 
-		listing.appendChild(AA.Display.addSwitch(AA.Settings, 'autoPantheon', 'Automatically configure the Pantheon.', ['Auto Pantheon Off', 'Auto Pantheon On'], true));
-		listing.appendChild(AA.Display.addTextInput(AA.Settings, 'pantheonSlot1', 'Pantheon slot 1 god name (e.g. Mokalsium).'));
-		listing.appendChild(AA.Display.addTextInput(AA.Settings, 'pantheonSlot2', 'Pantheon slot 2 god name (e.g. Holobore).'));
-		listing.appendChild(AA.Display.addTextInput(AA.Settings, 'pantheonSlot3', 'Pantheon slot 3 god name (e.g. Jeremy).'));
+        listing.appendChild(AA.Display.addSwitch(AA.Settings, 'autoPantheon', 'Automatically configure the Pantheon.', ['Auto Pantheon Off', 'Auto Pantheon On'], true));
+        listing.appendChild(AA.Display.addTextInput(AA.Settings, 'pantheonSlot1', 'Pantheon slot 1 god name (e.g. Mokalsium).'));
+        listing.appendChild(AA.Display.addTextInput(AA.Settings, 'pantheonSlot2', 'Pantheon slot 2 god name (e.g. Holobore).'));
+        listing.appendChild(AA.Display.addTextInput(AA.Settings, 'pantheonSlot3', 'Pantheon slot 3 god name (e.g. Jeremy).'));
 
-		frag.appendChild(listing);
-	}
+        frag.appendChild(listing);
+    }
 
-	var subsection = l('menu').lastChild;
-	subsection.insertBefore(frag, subsection.childNodes[subsection.childNodes.length - 1]);
+    var subsection = l('menu').lastChild;
+    subsection.insertBefore(frag, subsection.childNodes[subsection.childNodes.length - 1]);
 }
 
 /**
@@ -591,21 +591,21 @@ AA.Display.addOptionsMenu = function() {
  * @returns {HTMLElement}
  */
 AA.Display.addCollapseButton = function(settingObject, setting) {
-	var span = document.createElement('span');
-	span.style.cursor = 'pointer';
-	span.style.display = 'inline-block';
-	span.style.height = '14px';
-	span.style.width = '14px';
-	span.style.borderRadius = '7px';
-	span.style.textAlign = 'center';
-	span.style.backgroundColor = 'rgb(192, 192, 192)';
-	span.style.color = 'black';
-	span.style.fontSize = '13px';
-	span.style.verticalAlign = 'middle';
-	span.textContent = settingObject[setting] ? '-' : '+';
-	span.onclick = function() {settingObject[setting]++; settingObject[setting] %= 2; Game.UpdateMenu();};
+    var span = document.createElement('span');
+    span.style.cursor = 'pointer';
+    span.style.display = 'inline-block';
+    span.style.height = '14px';
+    span.style.width = '14px';
+    span.style.borderRadius = '7px';
+    span.style.textAlign = 'center';
+    span.style.backgroundColor = 'rgb(192, 192, 192)';
+    span.style.color = 'black';
+    span.style.fontSize = '13px';
+    span.style.verticalAlign = 'middle';
+    span.textContent = settingObject[setting] ? '-' : '+';
+    span.onclick = function() {settingObject[setting]++; settingObject[setting] %= 2; Game.UpdateMenu();};
 
-	return span;
+    return span;
 }
 
 /**
@@ -618,26 +618,26 @@ AA.Display.addCollapseButton = function(settingObject, setting) {
  * @returns {DocumentFragment}
  */
 AA.Display.addSwitch = function(obj, key, desc, switchVals, zeroOff) {
-	var frag = document.createDocumentFragment();
+    var frag = document.createDocumentFragment();
 
-	var a = document.createElement('a');
-	a.className = (!obj[key] && zeroOff) ? 'option off' : 'option';
-	a.textContent = switchVals[obj[key]];
-	a.id = 'AA ' + key + ' Switch';
-	a.onclick = function() {
-		obj[key] = obj[key] ? 0 : 1;
-		l('AA ' + key + ' Switch').textContent = switchVals[obj[key]];
-		l('AA ' + key + ' Switch').className = (!obj[key] && zeroOff) ? 'option off' : 'option';
-		PlaySound('snd/tick.mp3');
-	}
-	frag.appendChild(a);
+    var a = document.createElement('a');
+    a.className = (!obj[key] && zeroOff) ? 'option off' : 'option';
+    a.textContent = switchVals[obj[key]];
+    a.id = 'AA ' + key + ' Switch';
+    a.onclick = function() {
+        obj[key] = obj[key] ? 0 : 1;
+        l('AA ' + key + ' Switch').textContent = switchVals[obj[key]];
+        l('AA ' + key + ' Switch').className = (!obj[key] && zeroOff) ? 'option off' : 'option';
+        PlaySound('snd/tick.mp3');
+    }
+    frag.appendChild(a);
 
-	var label = document.createElement('label');
-	label.textContent = desc;
-	frag.appendChild(label);
-	frag.appendChild(document.createElement('br'));
+    var label = document.createElement('label');
+    label.textContent = desc;
+    frag.appendChild(label);
+    frag.appendChild(document.createElement('br'));
 
-	return frag;
+    return frag;
 }
 
 /**
@@ -653,52 +653,52 @@ AA.Display.addSwitch = function(obj, key, desc, switchVals, zeroOff) {
  * @returns {DocumentFragment}
  */
 AA.Display.addSlider = function(obj, key, desc, units, min, max, step, restartLoop) {
-	var frag = document.createDocumentFragment();
+    var frag = document.createDocumentFragment();
 
-	var div = document.createElement('div');
-	div.className = 'sliderBox';
+    var div = document.createElement('div');
+    div.className = 'sliderBox';
 
-	var sliderTitle = document.createElement('div');
-	sliderTitle.style.cssFloat = 'left';
-	sliderTitle.textContent = key;
-	div.appendChild(sliderTitle);
+    var sliderTitle = document.createElement('div');
+    sliderTitle.style.cssFloat = 'left';
+    sliderTitle.textContent = key;
+    div.appendChild(sliderTitle);
 
-	var sliderValue = document.createElement('div');
-	sliderValue.style.cssFloat = 'right';
-	sliderValue.textContent = obj[key] + ' ' + units;
-	sliderValue.id = 'AA ' + key + ' Slider Value';
-	div.appendChild(sliderValue);
+    var sliderValue = document.createElement('div');
+    sliderValue.style.cssFloat = 'right';
+    sliderValue.textContent = obj[key] + ' ' + units;
+    sliderValue.id = 'AA ' + key + ' Slider Value';
+    div.appendChild(sliderValue);
 
-	var slider = document.createElement('input');
-	slider.className = 'slider';
-	slider.style.clear = 'both';
-	slider.type = 'range';
-	slider.min = min;
-	slider.max = max;
-	slider.step = step;
-	slider.value = obj[key];
-	slider.id = 'AA ' + key + ' Slider';
-	slider.oninput = function() {
-		obj[key] = 1 * l('AA ' + key + ' Slider').value;
-		l('AA ' + key + ' Slider Value').textContent = obj[key] + ' ' + units;
-	}
-	slider.onmouseup = function() {
-		PlaySound('snd/tick.mp3');
-		if (restartLoop) {
-			clearInterval(AA.Cache.logicIntvl);
-			AA.Cache.logicIntvl = setInterval(AA.logicTick, AA.Settings.Interval);
-		}
-	}
-	div.appendChild(slider);
+    var slider = document.createElement('input');
+    slider.className = 'slider';
+    slider.style.clear = 'both';
+    slider.type = 'range';
+    slider.min = min;
+    slider.max = max;
+    slider.step = step;
+    slider.value = obj[key];
+    slider.id = 'AA ' + key + ' Slider';
+    slider.oninput = function() {
+        obj[key] = 1 * l('AA ' + key + ' Slider').value;
+        l('AA ' + key + ' Slider Value').textContent = obj[key] + ' ' + units;
+    }
+    slider.onmouseup = function() {
+        PlaySound('snd/tick.mp3');
+        if (restartLoop) {
+            clearInterval(AA.Cache.logicIntvl);
+            AA.Cache.logicIntvl = setInterval(AA.logicTick, AA.Settings.Interval);
+        }
+    }
+    div.appendChild(slider);
 
-	frag.appendChild(div);
+    frag.appendChild(div);
 
-	var label = document.createElement('label');
-	label.textContent = desc;
-	frag.appendChild(label);
-	frag.appendChild(document.createElement('br'));
+    var label = document.createElement('label');
+    label.textContent = desc;
+    frag.appendChild(label);
+    frag.appendChild(document.createElement('br'));
 
-	return frag;
+    return frag;
 }
 
 /**
@@ -713,30 +713,30 @@ AA.Display.addSlider = function(obj, key, desc, units, min, max, step, restartLo
  * @returns {DocumentFragment}
  */
 AA.Display.addTextInput = function(obj, key, desc) {
-	var frag = document.createDocumentFragment();
+    var frag = document.createDocumentFragment();
 
-	var input = document.createElement('input');
-	input.type = 'text';
-	input.value = obj[key] || '';
-	input.id = 'AA ' + key + ' Input';
-	input.style.width = '180px';
-	input.style.margin = '4px 0';
-	var commit = function() {
-		obj[key] = l('AA ' + key + ' Input').value;
-		AA.Cache.aurasSet = false;	// A changed aura/god name should be re-applied.
-		PlaySound('snd/tick.mp3');
-	}
-	input.onblur = commit;
-	input.onkeydown = function(e) {if (e.key === 'Enter') {commit(); input.blur();}};
-	frag.appendChild(input);
-	frag.appendChild(document.createElement('br'));
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.value = obj[key] || '';
+    input.id = 'AA ' + key + ' Input';
+    input.style.width = '180px';
+    input.style.margin = '4px 0';
+    var commit = function() {
+        obj[key] = l('AA ' + key + ' Input').value;
+        AA.Cache.aurasSet = false;  // A changed aura/god name should be re-applied.
+        PlaySound('snd/tick.mp3');
+    }
+    input.onblur = commit;
+    input.onkeydown = function(e) {if (e.key === 'Enter') {commit(); input.blur();}};
+    frag.appendChild(input);
+    frag.appendChild(document.createElement('br'));
 
-	var label = document.createElement('label');
-	label.textContent = desc;
-	frag.appendChild(label);
-	frag.appendChild(document.createElement('br'));
+    var label = document.createElement('label');
+    label.textContent = desc;
+    frag.appendChild(label);
+    frag.appendChild(document.createElement('br'));
 
-	return frag;
+    return frag;
 }
 
 /*******************************************************************************
@@ -746,25 +746,25 @@ AA.Display.addTextInput = function(obj, key, desc) {
  * whenever the game is saved via AA.save().
  ******************************************************************************/
 AA.Settings = {
-	'enabled': 1,		// Master on/off switch.
-	'autoBuy': 1,		// Whether to auto-buy buildings/upgrades.
-	'autoAscend': 0,	// Whether to auto-ascend once the HC goal is met.
-	'hcGoal': 1,		// Target Heavenly Chips to gain before ascending.
-	'Interval': 2000,	// How often (ms) the logic loop runs.
-	'autoDragon': 0,	// Whether to auto-level the dragon and assign auras.
-	'dragonTargetLevel': 5,	// Dragon level to reach before assigning auras.
-	'dragonFreeAuras': 1,	// Whether to bypass the HC cost when assigning auras.
-						// Defaults on: the costed path (Game.SetDragonAura) pops
-						// an in-game confirmation dialog that automation can't
-						// click through, so free assignment is the only option
-						// that works unattended.
-	'dragonAura1': 'Breath of Milk',	// Primary aura name to assign by.
-	'dragonAura2': '',	// Secondary aura name to assign by.
-	'autoPantheon': 0,	// Whether to auto-configure the Pantheon.
-	'pantheonSlot1': 'Mokalsium',		// God name for Pantheon slot 1.
-	'pantheonSlot2': 'Holobore',		// God name for Pantheon slot 2.
-	'pantheonSlot3': 'Jeremy',			// God name for Pantheon slot 3.
-	'S': 1,				// Whether Auto Ascend's settings are collapsed (0 = collapsed).
+    'enabled': 1,       // Master on/off switch.
+    'autoBuy': 1,       // Whether to auto-buy buildings/upgrades.
+    'autoAscend': 0,    // Whether to auto-ascend once the HC goal is met.
+    'hcGoal': 1,        // Target Heavenly Chips to gain before ascending.
+    'Interval': 2000,   // How often (ms) the logic loop runs.
+    'autoDragon': 0,    // Whether to auto-level the dragon and assign auras.
+    'dragonTargetLevel': 5, // Dragon level to reach before assigning auras.
+    'dragonFreeAuras': 1,   // Whether to bypass the HC cost when assigning auras.
+                        // Defaults on: the costed path (Game.SetDragonAura) pops
+                        // an in-game confirmation dialog that automation can't
+                        // click through, so free assignment is the only option
+                        // that works unattended.
+    'dragonAura1': 'Breath of Milk',    // Primary aura name to assign by.
+    'dragonAura2': '',  // Secondary aura name to assign by.
+    'autoPantheon': 0,  // Whether to auto-configure the Pantheon.
+    'pantheonSlot1': 'Mokalsium',       // God name for Pantheon slot 1.
+    'pantheonSlot2': 'Holobore',        // God name for Pantheon slot 2.
+    'pantheonSlot3': 'Jeremy',          // God name for Pantheon slot 3.
+    'S': 1,             // Whether Auto Ascend's settings are collapsed (0 = collapsed).
 }
 
 /*******************************************************************************
