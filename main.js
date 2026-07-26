@@ -243,6 +243,7 @@ AA.Ascension.waitForAscendScreen = function(attempts) {
  */
 AA.Ascension.reincarnate = function() {
 	Game.Reincarnate(1);
+	console.log(Game.resets);
 	AA.Cache.ascending = false;
 }
 
