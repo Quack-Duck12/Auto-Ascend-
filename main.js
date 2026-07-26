@@ -385,7 +385,10 @@ AA.Pantheon.isConfigured = function(minigame) {
 /**
  * Looks up each configured god by name and slots it into its corresponding
  * Pantheon position via the game's own slotGod() API, which handles
- * swap-consumption and UI refresh itself.
+ * swap-consumption itself. slotGod() alone doesn't run the same refresh
+ * pipeline as manually dragging a god (the Pantheon panel, calculated CpS,
+ * and other menus can end up stale), so we reproduce that refresh
+ * explicitly afterwards.
  * @param {Object} minigame - Game.Objects['Temple'].minigame.
  */
 AA.Pantheon.slotGods = function(minigame) {
@@ -403,10 +406,13 @@ AA.Pantheon.slotGods = function(minigame) {
 		}
 	}
 
-	// slotGod() updates minigame.slot/swaps but doesn't repaint the Pantheon
-	// panel itself (that normally happens inside the click handler we're
-	// bypassing) - force a redraw so the UI reflects the new slots immediately.
+	// Reproduce the refresh pipeline a manual drag-and-drop would trigger:
+	// re-run the minigame's own logic/draw, recalculate CpS with the new
+	// god effects applied, and refresh the game's menus/tooltips.
+	if (minigame.logic) minigame.logic();
 	if (minigame.draw) minigame.draw();
+	Game.CalculateGains();
+	Game.UpdateMenu();
 }
 
 /**
