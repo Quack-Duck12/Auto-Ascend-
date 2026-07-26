@@ -126,11 +126,12 @@ AA.logicTick = function() {
  * bought blindly. Within the non-toggle set, "priority" upgrades - flat cookie
  * production multipliers (pool 'cookie': Plain cookies, Sugar cookies, and
  * the rest of the flavored-cookie line) and kitten upgrades (flagged via
- * .kitten, which boost CpS based on Milk) - are bought before anything else,
- * since they're cheap, permanent, global multipliers rather than tied to one
- * building. Buildings are bought costliest-affordable-first. Both run as bulk
- * passes - repeating until nothing more is affordable - so a single tick
- * spends everything it can, instead of one purchase per tick.
+ * .kitten, which boost CpS based on Milk) - are bought before anything else
+ * on alternating ticks (see AA.Buyer.buyUpgrades), since they're cheap,
+ * permanent, global multipliers rather than tied to one building. Buildings
+ * are bought costliest-affordable-first. Both run as bulk passes - repeating
+ * until nothing more is affordable - so a single tick spends everything it
+ * can, instead of one purchase per tick.
  ******************************************************************************/
 /**
  * Runs the upgrade buyer, then the building buyer.
@@ -155,10 +156,23 @@ AA.Buyer.isPriorityUpgrade = function(upgrade) {
 
 /**
  * Buys every currently affordable, non-toggle upgrade, repeating passes
- * until one buys nothing more (bulk buy within the tick). Each pass first
- * looks for an affordable priority upgrade (cookie/kitten, see
- * AA.Buyer.isPriorityUpgrade) in store order; only if none are affordable
- * does it fall back to the next affordable non-toggle upgrade of any kind.
+ * until one buys nothing more (bulk buy within the tick). Alternates
+ * between two modes on every single purchase (not once per tick), so that
+ * on a tight-cookie tick the two strategies actually interleave instead of
+ * one mode monopolizing that tick's whole cookie balance and starving the
+ * other:
+ *   - "priority" mode: look for an affordable priority upgrade (cookie/
+ *     kitten, see AA.Buyer.isPriorityUpgrade) in store order first; only if
+ *     none are affordable does it fall back to the next affordable
+ *     non-toggle upgrade of any kind.
+ *   - "normal" mode: just buy the next affordable non-toggle upgrade in
+ *     store order, priority or not, exactly as if AA.Buyer.isPriorityUpgrade
+ *     didn't exist.
+ * AA.Cache.buyUpgradesPriorityTurn flips after each individual purchase, so
+ * a single bulk-buy pass alternates priority/normal picks purchase-by-
+ * purchase rather than tick-by-tick. This keeps a priority upgrade from
+ * being stuck waiting a full tick behind a cheaper non-priority one (or vice
+ * versa) when funds are too tight to buy both in the same pass.
  * The scan restarts after each purchase since buying mutates UpgradesInStore.
  */
 AA.Buyer.buyUpgrades = function() {
@@ -167,21 +181,27 @@ AA.Buyer.buyUpgrades = function() {
 
 	while (bought && safety < 1000) {
 		bought = false;
+		var priorityMode = AA.Cache.buyUpgradesPriorityTurn;
 
-		// Pass 1: priority upgrades (cookie production / kitten) only.
-		for (var i = 0; i < Game.UpgradesInStore.length; i++) {
-			var upgrade = Game.UpgradesInStore[i];
-			if (upgrade.pool === 'toggle') continue;
-			if (!AA.Buyer.isPriorityUpgrade(upgrade)) continue;
-			if (upgrade.canBuy()) {
-				upgrade.buy();
-				bought = true;
-				break;	// UpgradesInStore just mutated, restart the scan.
+		// Priority-mode step: priority upgrades (cookie production /
+		// kitten) only.
+		if (priorityMode) {
+			for (var i = 0; i < Game.UpgradesInStore.length; i++) {
+				var upgrade = Game.UpgradesInStore[i];
+				if (upgrade.pool === 'toggle') continue;
+				if (!AA.Buyer.isPriorityUpgrade(upgrade)) continue;
+				if (upgrade.canBuy()) {
+					upgrade.buy();
+					bought = true;
+					break;	// UpgradesInStore just mutated, restart the scan.
+				}
 			}
 		}
 
-		// Pass 2: no priority upgrade was affordable - fall back to any
-		// affordable non-toggle upgrade, in store order.
+		// Normal-mode step: always runs this when priorityMode is false;
+		// priority mode only falls back to it when no priority upgrade was
+		// affordable. Buys the next affordable non-toggle upgrade, in store
+		// order, regardless of priority status.
 		if (!bought) {
 			for (var j = 0; j < Game.UpgradesInStore.length; j++) {
 				var fallbackUpgrade = Game.UpgradesInStore[j];
@@ -193,6 +213,11 @@ AA.Buyer.buyUpgrades = function() {
 				}
 			}
 		}
+
+		// Flip for the next purchase, whether or not this one succeeded, so
+		// a tick that can only afford one purchase still alternates which
+		// mode gets first look next tick instead of always favoring one.
+		AA.Cache.buyUpgradesPriorityTurn = !priorityMode;
 
 		safety++;
 	}
